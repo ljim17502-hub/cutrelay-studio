@@ -1,11 +1,9 @@
-# CutRelay Studio
+# CutRelay · video clipping Skill for coding agents
 
-A local workbench for reviewing ranges in a long video and handing the approved cuts to an editor. [Try it online](https://ljim17502-hub.github.io/cutrelay-studio/) or open `index.html` to review the synthetic fixture. Rendering is local. Select a local video, add timestamp ranges manually or seed them from UTF-8 SRT, review boundaries and notes, and export the plan before closing. Saving an edit returns a reviewed clip to pending.
+An installable, local workflow for turning supplied timing or an existing SRT into reviewable clip ranges. Only explicitly approved ranges are rendered. No web UI, transcription, upload, or posting.
 
-Render the approved fixture with Python 3.9+ and FFmpeg/FFprobe with libx264:
+Copy the entire [`skills/cutrelay/`](skills/cutrelay/) directory into the agent's Skills location. It includes the single CLI implementation and does not depend on a checkout. Requires Python 3.9+, FFmpeg (libx264 and AAC), and FFprobe. From the repository, `python3 cutrelay.py doctor` checks prerequisites. The [Chinese README](README.md#用合成样例跑一遍) includes an end-to-end synthetic example.
 
-```sh
-python3 cutrelay.py render examples/demo-plan.json assets/demo.webm -o delivery
-```
+Create a source-bound plan with `plan`, add proposed ranges with `add`, inspect with `review`, and make optional preview MP4s with `preview`. Only after explicit user approval use `decide`, then `render`. Command results are JSON. The CLI does not overwrite media, existing plans, or existing output directories. The confirmation flag records a decision; it is not authentication. Previous v1 plans are still readable.
 
-The output contains MP4 clips, SVG cover drafts, a Markdown handoff, and a manifest. No cloud upload, model transcription, subtitle burn-in, automatic publishing or accounts. When a SHA-256 is present, known mismatches always fail. An identity without that hash requires manual check and explicit opt-in. Manually rebinding an old hashless plan pauses inherited approvals; if the plan has a hash the browser cannot verify, manual preview is allowed but new approvals are disabled. Vertical output fits the whole picture into a 1080×1920 canvas using padding. For the agent workflow see [SKILL.md](skills/cutrelay/SKILL.md). [MIT](LICENSE).
+[Agent instructions](skills/cutrelay/SKILL.md) · [MIT](LICENSE)
