@@ -8,6 +8,7 @@ const report=(value,error=false)=>{$('status').textContent=value;$('status').cla
 const current=()=>plan.clips.find(c=>c.id===selected);
 const pos=()=>Math.round(video.currentTime*1000);
 const available=()=>Boolean(media && video.readyState>=1 && !video.error);
+const canApprove=()=>available()&&media.pairing!=='expected-only';
 const exact=(a,b)=>Boolean(a?.sha256&&a.sha256===b?.sha256&&Math.abs(a.durationMs-b.durationMs)<=120&&a.bytes===b.bytes);
 const basic=(a,b)=>Boolean(a&&b&&a.name===b.name&&a.bytes===b.bytes&&Math.abs(a.durationMs-b.durationMs)<=120);
 function disconnect(){
@@ -19,7 +20,7 @@ function disconnect(){
 }
 function installMedia(next){
   disconnect();media=next;video.src=media.url;
-  if(media.demo)video.poster='assets/poster.png';else video.removeAttribute('poster');
+  if(media.demo)video.poster='assets/preview.svg';else video.removeAttribute('poster');
 }
 function setPlan(next){
   plan=ui.validate(next);selected=plan.clips[0]?.id;filter='all';dirty=false;render(true);
@@ -27,7 +28,7 @@ function setPlan(next){
 function demo(){
   ++revision;
   const d=window.CutRelayDemo;
-  installMedia({url:'assets/demo.webm',demo:true,info:d.source});
+  installMedia({url:'assets/demo.webm',demo:true,info:d.source,pairing:'exact'});
   setPlan(d);
   report('已打开合成演示。选一条候选，或导入你的素材。');
 }
@@ -43,8 +44,10 @@ function select(id, jump=true, restoreFocus=false){
 function render(fill){
   const c=current(), s=plan.source, ready=ui.approved(plan);
   $('sourceName').textContent=media?.demo?'创作者课 · 合成演示':s.name;
-  $('sourceMeta').textContent=(media?(media.demo?'合成样片':s.sha256?'素材已绑定 · SHA-256':'素材已载入 · 未校验哈希'):'素材待载入')+' / '+ui.time(s.durationMs);
-  $('screenTag').textContent=media?.demo?'DEMO · 合成样片':media?'LOCAL · 本机素材':'OFFLINE · 等待载入';
+  const states={exact:'已核验文件',recorded:'已记录当前文件指纹',manual:'仅人工关联','expected-only':'人工预览 · 未核验原片'};
+  $('sourceMeta').textContent=(media?(media.demo?'合成样片':states[media.pairing]):'素材待载入')+' / '+ui.time(s.durationMs);
+  $('mediaEmpty').hidden=Boolean(media);
+  $('screenTag').textContent=media?.demo?'演示素材':media?'本地素材':'等待载入';
   $('seek').max=s.durationMs;
   $('duration').textContent='/ '+ui.time(s.durationMs);
   $('total').textContent=plan.clips.length;
@@ -91,6 +94,8 @@ function syncPlayer(){
   for(const id of ['play','screenPlay','seek'])$(id).disabled=!ok;
   for(const id of ['preview','markIn','markOut'])$(id).disabled=!ok||!current();
   const paused=video.paused;
+  $('approve').disabled=!canApprove();
+  $('approve').title=canApprove()?'通过当前片段':'请先打开并核验清单对应的原片';
   $('play').textContent=paused?'▶':'Ⅱ';$('screenPlay').textContent=$('play').textContent;
   $('play').setAttribute('aria-label',paused?'播放':'暂停');
   $('screenPlay').setAttribute('aria-label',paused?'播放素材':'暂停素材');
@@ -110,6 +115,7 @@ function addItem(overrides){
 }
 function saveClip(nextState){
   const c=current();if(!c||!$('edit').reportValidity())return;
+  if(nextState==='approved'&&!canApprove()){report('请先打开并核验清单对应的原片，再通过片段。',true);return;}
   try{
     const next={...c,title:$('title').value.trim(),inMs:Math.round(Number($('inPoint').value)*1000),outMs:Math.round(Number($('outPoint').value)*1000),profile:$('profile').value,note:$('note').value.trim()};
     const change=['title','inMs','outMs','profile','note'].some(k=>next[k]!==c[k]);
@@ -152,11 +158,19 @@ $('videoFile').onchange=async e=>{
     const attach=same||(fallback&&confirm('只能比对文件名、大小和时长，无法核验内容。确认这是清单对应的素材？'));
     if(fallback&&!attach){report('未绑定，保留当前工作区。');return;}
     if(!attach&&dirty&&!confirm('换一条不同的素材会清空当前候选。继续？')){report('未更换素材。');return;}
-    installMedia({url,object:true,info});keepUrl=true;
+    const expectedOnly=attach&&plan.source.sha256&&!info.sha256;
+    const attachLegacy=attach&&!plan.source.sha256;
+    const pairing=same?'exact':expectedOnly?'expected-only':info.sha256?'recorded':'manual';
+    installMedia({url,object:true,info,pairing});keepUrl=true;
     if(attach){
-      if(info.sha256&&!plan.source.sha256){plan.source.sha256=info.sha256;dirty=true;}
-      render(false);
-      report(same?'素材内容与当前清单一致。':'已人工关联，交付前请核对原片。');
+      let paused=0;
+      if(attachLegacy){
+        if(info.sha256){plan.source.sha256=info.sha256;dirty=true;}
+        for(const clip of plan.clips)if(clip.status==='approved'){clip.status='pending';paused++;}
+        if(paused){dirty=true;filter='all';}
+      }
+      render(true);
+      report(same?'素材内容与当前清单一致。':expectedOnly?'已人工关联供预览，但未能核验当前文件，不能重新通过片段。':paused?'已人工关联，'+paused+' 条旧审批已退回待审。':'已人工关联，请按当前素材核对片段。');
     }else{
       setPlan({version:1,source:info,clips:[]});report('已打开新素材。可手动添加片段，或从 SRT 生成候选。');
     }
@@ -172,6 +186,7 @@ $('importFile').onchange=async e=>{
     const next=ui.validate(JSON.parse(await file.text()));if(run!==revision)return;
     if(dirty&&!confirm('导入清单会替换当前未导出的候选。继续？'))return;
     if(!exact(next.source,media?.info)){disconnect();video.removeAttribute('poster');}
+    else media.pairing='exact';
     setPlan(next);report(media?'已导入清单，素材哈希一致。':'已导入清单。请打开对应素材后试听；也可先编辑和导出。');
   }catch(err){if(run===revision)report(err.message,true);}
 };
