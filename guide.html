@@ -1,0 +1,6 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>使用指南 · CutRelay Studio</title><link rel="stylesheet" href="style.css"></head>
+<body><header class="top"><a class="brand" href="./index.html"><img src="assets/brand.svg" alt=""><span>CutRelay<span class="brand-sub"> STUDIO</span></span></a><span class="top-sep"></span><span class="top-label">使用指南</span></header>
+<main class="guide"><div class="heading"><div><p class="mono kicker">FIELD GUIDE</p><h1>剪辑交接指南<span>.</span></h1><p class="subhead">每条片段有范围、有理由、有审核结果。</p></div><a class="btn primary" href="./index.html">打开工作台</a></div>
+<section class="panel"><h2>01 · 加素材和候选</h2><p>打开本地视频，播放到目标位置，点「添加片段」。可以用「设入点」「设出点」将播放位置填入表单，再保存。也可以加载与视频对应的 UTF-8 SRT，用字幕间隔生成候选；不确定是否同源时不要导入。</p></section>
+<section class="panel"><h2>02 · 审片</h2><p>从时间轴或队列选中片段，再点预览。核对首尾是否完整、是否遗漏上下文、交接备注是否说清。用「通过」或「暂缓」作决定。改变已通过片段后，需重新审核。</p></section>
+<section class="panel"><h2>03 · 导出和渲染</h2><p>导出清单 JSON，关闭或换素材前先保存。Markdown 仅列通过项。渲染请在本机安装 Python 3 和 FFmpeg，准备新输出目录：</p><pre><code>python3 cutrelay.py render examples/demo-plan.json assets/demo.webm -o delivery</code></pre><p>文件仍在本地，不会定时发布。从导出中核对成片、封面与字幕，再自行决定是否上传。</p></section></main></body></html>

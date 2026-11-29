@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="CutRelay 剪辑交接台：本地审阅切片、确认前后文、交付可渲染的清单。">
+  <title>CutRelay Studio · 剪辑交接台</title>
+  <link rel="icon" href="assets/brand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="core.js"></script>
+  <script defer src="demo.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#workbench">跳到工作台</a>
+<header class="top"><a class="brand" href="./"><img src="assets/brand.svg" alt=""><span>CutRelay<span class="brand-sub"> STUDIO</span></span></a><span class="top-sep"></span><span class="top-label">剪辑交接台</span><div class="top-right"><span class="local"><i></i>本地工作区</span><button id="importBtn" class="btn subtle">导入清单</button><input hidden id="importFile" type="file" accept=".json,application/json"></div></header>
+<main id="workbench">
+<section class="heading">
+  <div><p class="mono kicker">EDITING DESK <span>/</span> 01</p><h1>剪辑交接台<span>.</span></h1><p class="subhead">从一条长录像，到一份能交给剪辑和运营的清单。</p></div>
+  <div class="steps"><span class="step active"><small>01</small> 审片</span><span class="step"><small>02</small> 交付</span><button id="save" class="btn primary"><span aria-hidden="true">↓</span> 导出清单</button></div>
+</section>
+<section class="workspace" aria-label="剪辑审阅工作区">
+  <div class="left">
+    <div class="panel viewer">
+      <div class="panel-head"><div class="source-title"><span class="asset" aria-hidden="true">▤</span><div><h2 id="sourceName">创作者课 · 合成演示</h2><p id="sourceMeta">合成样片</p></div></div><button class="btn" id="open">换素材</button><input id="videoFile" type="file" accept="video/*" hidden></div>
+      <div class="screen"><video id="video" preload="metadata" playsinline aria-label="素材预览" poster="assets/poster.png"></video><span id="screenTag" class="screen-tag">DEMO · 合成样片</span><button id="screenPlay" class="screen-play" aria-label="播放素材">▶</button></div>
+      <div class="transport"><button id="play" class="btn small" aria-label="播放">▶</button><button id="preview" class="btn small" aria-label="预览所选片段">预览片段</button><span id="clock" class="mono clock">00:00.000</span><span class="duration mono" id="duration">/ 00:00.000</span><button id="markIn" class="btn small" title="将当前位置设为候选入点">设入点</button><button id="markOut" class="btn small" title="将当前位置设为候选出点">设出点</button></div>
+      <div class="timeline"><label class="sr-only" for="seek">定位素材</label><input id="seek" type="range" min="0" max="1" value="0" aria-label="定位素材"><div class="lane" id="lane" aria-label="候选区间"></div><div id="ruler" class="ruler mono"></div></div>
+    </div>
+    <div class="panel queue">
+      <div class="panel-head"><div><p class="mono kicker compact">01 / SELECTS</p><h2>候选队列 <span class="pill" id="total">0</span></h2></div><div class="row-actions"><button id="fromSrt" class="btn">导入 SRT</button><input id="srtFile" type="file" hidden accept=".srt,text/plain"><button id="add" class="btn">＋ 添加片段</button></div></div>
+      <div id="filters" class="tabs" aria-label="筛选候选"><button aria-pressed="true" data-filter="all">全部</button><button aria-pressed="false" data-filter="pending">待审</button><button aria-pressed="false" data-filter="approved">已通过</button><button aria-pressed="false" data-filter="held">暂缓</button></div>
+      <ul id="queue" class="queue-list"></ul>
+    </div>
+  </div>
+  <aside class="right">
+    <div class="panel inspector">
+      <div class="panel-head"><div><p class="mono kicker compact">02 / REVIEW</p><h2>片段详情</h2></div><span id="badge" class="badge pending">待审</span></div>
+      <form id="edit" autocomplete="off">
+        <label>片段标题<input id="title" name="title" maxlength="100" required></label>
+        <div class="bounds"><label>入点（秒）<input type="number" id="inPoint" name="inPoint" min="0" step=".001" required inputmode="decimal"></label><label>出点（秒）<input type="number" id="outPoint" name="outPoint" min="0" step=".001" required inputmode="decimal"></label></div>
+        <label>画幅<select id="profile" name="profile"><option value="source">保留原比例</option><option value="vertical">9:16 · 完整画面（留边）</option></select></label>
+        <label>交接备注<textarea id="note" name="note" maxlength="1000" rows="3" placeholder="例如：保留上文；字幕中的词要核对。"></textarea></label>
+        <div class="edit-actions"><button id="saveEdit" class="btn" type="submit">保存调整</button><button id="approve" class="btn accent" type="button">通过</button><button id="hold" class="btn" type="button">暂缓</button><button id="remove" class="btn danger" type="button">删除</button></div>
+        <p id="editHint" class="muted">修改边界或文案会将已审核片段退回待审。</p>
+      </form>
+      <p id="noEdit" class="muted empty" hidden>添加或选择一个片段来审阅。</p>
+    </div>
+    <div class="panel delivery">
+      <div class="panel-head"><div><p class="mono kicker compact">03 / HANDOFF</p><h2>交付包</h2></div><span class="asset" aria-hidden="true">↗</span></div>
+      <div class="delivery-body"><p><strong id="ready">0</strong> 条已通过<span id="readyDuration" class="mono"></span></p><div class="delivery-line"><i id="progress"></i></div><button id="writeHandoff" class="btn wide">↓ 导出发布交接单</button><p class="muted">交接单只含已通过的片段。不上传、不替你发到平台。</p></div>
+    </div>
+    <div class="bottom-tools"><button id="demo" class="btn subtle">重新打开合成演示</button><a href="guide.html">使用指南 ↗</a></div>
+  </aside>
+</section>
+<p id="status" role="status" aria-live="polite">已打开合成演示。选一条候选，或导入你的素材。</p>
+</main>
+</body>
+</html>

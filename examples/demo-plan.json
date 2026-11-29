@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "source": {
+    "name": "demo.webm",
+    "bytes": 83992,
+    "durationMs": 24000,
+    "sha256": "953ec08dae302df7916c445d29ec8046280799b9143815bcb70c0fac93c2a57d"
+  },
+  "clips": [
+    {
+      "id": "opening-hook",
+      "inMs": 1500,
+      "outMs": 6900,
+      "title": "开头先说结论",
+      "note": "一句完整结论。交付时保留开头的停顿。",
+      "status": "approved",
+      "profile": "vertical"
+    },
+    {
+      "id": "context-check",
+      "inMs": 8300,
+      "outMs": 14700,
+      "title": "前后文怎么保留",
+      "note": "核对剪口前后有没有省掉条件。",
+      "status": "pending",
+      "profile": "source"
+    },
+    {
+      "id": "handoff-example",
+      "inMs": 16400,
+      "outMs": 22600,
+      "title": "交接时写下理由",
+      "note": "等听完前一段再决定是否单独成片。",
+      "status": "held",
+      "profile": "vertical"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+1
+00:00:00,500 --> 00:00:04,000
+Start with a complete thought.
+
+2
+00:00:04,500 --> 00:00:07,300
+Mark the moment, keep a little context.
+
+3
+00:00:11,000 --> 00:00:15,500
+Review the actual cut, not just the label.
+
+4
+00:00:17,500 --> 00:00:23,000
+Hand off the range and the reason.
