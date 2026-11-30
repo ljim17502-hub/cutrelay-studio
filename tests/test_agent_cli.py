@@ -69,6 +69,64 @@ class InstalledSkill(unittest.TestCase):
                               "--confirmed-by-user", "-o", "wrong.json", ok=False))
             self.assertFalse((base / "wrong.json").exists())
 
+    def test_srt_group_cap_reports_omitted_usable_intervals(self):
+        with TemporaryDirectory() as work:
+            base = Path(work)
+            skill = base / "installed"
+            shutil.copytree(ROOT / "skills/cutrelay", skill)
+            cli = skill / "scripts/cutrelay.py"
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                 "color=s=64x64:r=1:d=242", "-c:v", "libx264", "-threads", "1", "source.mp4"],
+                cwd=base, check=True,
+            )
+
+            def stamp(ms):
+                return f"00:{ms//60000:02d}:{ms//1000%60:02d},{ms%1000:03d}"
+
+            cues = [(s, s + 1000) for s in range(0, 240000, 10000)]
+            cases = [
+                ("exact", cues[:12], 12, 0, None, 0),
+                ("over", cues[:13], 12, 1, 120000, 0),
+                ("late", cues, 12, 12, 120000, 0),
+                ("short-first", [(0, 100), *cues[1:]], 11, 12, 120000, 10000),
+                ("short-tail", [*cues[:12], (120000, 120100)], 12, 0, None, 0),
+            ]
+            baseline = None
+            for name, spans, pending, omitted, first_omitted, start in cases:
+                with self.subTest(name=name):
+                    subs = base / f"{name}.srt"
+                    subs.write_text("\n\n".join(
+                        f"{i}\n{stamp(a)} --> {stamp(b)}\nMarker {a}"
+                        for i, (a, b) in enumerate(spans, 1)
+                    ) + "\n", encoding="utf-8")
+                    dest = base / f"{name}.json"
+                    p = subprocess.run(
+                        [sys.executable, str(cli), "plan", "source.mp4", "--srt", subs.name, "-o", dest.name],
+                        cwd=base, capture_output=True, text=True,
+                    )
+                    self.assertEqual(p.returncode, 0, p.stderr)
+                    result = json.loads(p.stdout)
+                    self.assertEqual(result["pending"], pending)
+                    self.assertEqual(result["srtCoverage"], {
+                        "partial": omitted != 0,
+                        "groupLimit": 12,
+                        "omittedUsableGroups": omitted,
+                        "firstOmittedRange": (
+                            {"inMs": first_omitted, "outMs": first_omitted + 1000}
+                            if first_omitted is not None else None
+                        ),
+                        "returnedBounds": {"inMs": start, "outMs": 111000},
+                    })
+                    plan = json.loads(dest.read_text(encoding="utf-8"))
+                    self.assertEqual(set(plan), {"source", "clips", "version"})
+                    self.assertEqual(plan["version"], 1)
+                    self.assertTrue(all(c["status"] == "pending" for c in plan["clips"]))
+                    if name == "exact":
+                        baseline = plan
+                    elif pending == 12:
+                        self.assertEqual(plan, baseline)
+
     def test_manual_add(self):
         with TemporaryDirectory() as work:
             cli = ROOT / "cutrelay.py"
@@ -77,6 +135,8 @@ class InstalledSkill(unittest.TestCase):
                 p = subprocess.run([sys.executable, str(cli), *map(str,args)], cwd=base, capture_output=True, text=True)
                 self.assertEqual(p.returncode,0,p.stderr)
                 return json.loads(p.stdout)
-            self.assertEqual(call("plan",MEDIA,"-o","empty.json")["pending"],0)
+            result = call("plan", MEDIA, "-o", "empty.json")
+            self.assertEqual(result["pending"], 0)
+            self.assertNotIn("srtCoverage", result)
             call("add","empty.json","opening","--in-ms",500,"--out-ms",1500,"--title","Opening","-o","manual.json")
             self.assertEqual(call("review","manual.json")["clips"][0]["status"],"pending")
