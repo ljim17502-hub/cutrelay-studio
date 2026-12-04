@@ -266,6 +266,11 @@ def preview(plan_path, media, clip_id, destination, max_seconds):
     with tempfile.TemporaryDirectory(prefix=".cutrelay-preview-",dir=destination.parent) as staging:
         item=Path(staging)/"preview.mp4"
         encode(media,shortened,item)
+        # FFmpeg can succeed with only audio when a range falls past the picture.
+        try:
+            probe(item)
+        except ValueError as error:
+            raise ValueError(f"Preview has no readable video output: {error}") from error
         with item.open("rb") as src, destination.open("xb") as dest:
             shutil.copyfileobj(src,dest)
     return {"clip":c["id"],"file":str(destination),"status":"preview-only","truncated":shortened["outMs"]!=c["outMs"]}
