@@ -80,3 +80,38 @@ class InstalledSkill(unittest.TestCase):
             self.assertEqual(call("plan",MEDIA,"-o","empty.json")["pending"],0)
             call("add","empty.json","opening","--in-ms",500,"--out-ms",1500,"--title","Opening","-o","manual.json")
             self.assertEqual(call("review","manual.json")["clips"][0]["status"],"pending")
+
+    def test_srt_encoding_error_is_actionable_and_does_not_write_a_plan(self):
+        with TemporaryDirectory() as work:
+            base = Path(work)
+            shutil.copytree(ROOT / "skills/cutrelay", base / "installed")
+            cli = base / "installed/scripts/cutrelay.py"
+            source = base / "source.webm"
+            shutil.copyfile(MEDIA, source)
+            srt = base / "opening captions.srt"
+            cue = "1\n00:00:01,000 --> 00:00:02,000\n开场\n"
+            out = base / "plan.json"
+
+            def plan():
+                return subprocess.run(
+                    [sys.executable, str(cli), "plan", str(source), "--srt", str(srt), "-o", str(out)],
+                    cwd=base, capture_output=True, text=True,
+                )
+
+            for encoding in ("utf-16", "gbk", "utf-16-le"):
+                with self.subTest(encoding=encoding):
+                    srt.write_bytes(cue.encode(encoding))
+                    result = plan()
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn("opening captions.srt", result.stderr)
+                    self.assertIn("Save it as UTF-8 and retry", result.stderr)
+                    self.assertFalse(out.exists())
+
+            for encoding in ("utf-8", "utf-8-sig"):
+                with self.subTest(encoding=encoding):
+                    srt.write_bytes(cue.encode(encoding))
+                    result = plan()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    clip, = json.loads(out.read_text(encoding="utf-8"))["clips"]
+                    self.assertEqual((clip["inMs"], clip["outMs"], clip["status"]), (1000, 2000, "pending"))
+                    out.unlink()

@@ -201,7 +201,13 @@ def write_new_plan(path, plan):
 
 def from_srt(path, duration):
     required(path.stat().st_size <= 2 * 1024 * 1024, "SRT exceeds 2 MB.")
-    blocks = re.split(r"\n[ \t]*\n", path.read_text(encoding="utf-8-sig").strip())
+    error = f"SRT {path.name!r} must be UTF-8 text (with or without a BOM). Save it as UTF-8 and retry."
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError(error) from exc
+    required("\x00" not in content, error)
+    blocks = re.split(r"\n[ \t]*\n", content.strip())
     stamp = r"(\d{2}):([0-5]\d):([0-5]\d)[,.](\d{3})"
     timing = re.compile(rf"^\s*{stamp}\s+-->\s+{stamp}(?:\s|$)")
     def millis(parts):
