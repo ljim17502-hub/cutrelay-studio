@@ -28,6 +28,8 @@ Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS
 
 Open `cutrelay-demo/preview.mp4` to see the first clip. This does not record approval or create a final delivery directory.
 
+The commands above run the CLI directly. To try it with Codex, start a fresh session with `cutrelay-demo/` as its working directory (`cd cutrelay-demo` in your original terminal), not the parent directory. Ask Codex to use the sample video and SRT to create a **new pending preview** at a different output path, then stop before approval.
+
 ### Optional: test final handoff with the synthetic sample
 
 Run this only after deciding to render that synthetic sample. For real work, obtain explicit user approval of the exact source and range first.
