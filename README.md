@@ -12,17 +12,64 @@
 
 > 用 CutRelay 检查我给的本地视频和 SRT。先列片段、起止时间和保留理由，给我预览。等我逐条确认，再本地出片。不要上传或发布。
 
-## 用合成样例跑一遍
+## 第一次使用：让 Codex 生成待审预览
 
-下面仅为已许可的合成样例；实际项目中请在用户确认后才记录 `approve`。
+需要 Python 3.9+、FFmpeg（含 libx264、AAC）、FFprobe 和 curl。在 macOS/Linux 的 Shell 中，从没有 `cutrelay-demo` 子目录的地方运行下面命令。它下载固定版本及随附的合成素材，并把完整 Skill 放到示例项目的 Codex Skills 目录。这一步不调用模型、不上传视频，也不创建切片方案或预览。
 
 ```sh
-python3 cutrelay.py doctor
-python3 cutrelay.py plan assets/demo.webm --srt examples/demo.srt -o sample.local.json
-python3 cutrelay.py review sample.local.json
-python3 cutrelay.py preview sample.local.json assets/demo.webm clip-01 -o preview.mp4
-python3 cutrelay.py decide sample.local.json assets/demo.webm clip-01 --decision approve --confirmed-by-user -o approved.local.json
-python3 cutrelay.py render approved.local.json assets/demo.webm -o delivery
+(
+  set -eu
+  mkdir cutrelay-demo
+  cd cutrelay-demo
+  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
+  curl -fLsS "https://codeload.github.com/ljim17502-hub/cutrelay-studio/zip/$rev" -o source.zip
+  python3 -m zipfile -e source.zip source
+  src="source/cutrelay-studio-$rev"
+  mkdir -p .agents/skills
+  cp -R "$src/skills/cutrelay" .agents/skills/
+  cli=".agents/skills/cutrelay/scripts/cutrelay.py"
+  python3 "$cli" doctor
+)
+```
+
+把 `cutrelay-demo/` 作为工作目录新开 Codex 会话（在原终端先运行 `cd cutrelay-demo`），不要从上一级目录启动。可以直接发：
+
+> 用 CutRelay 和 `source/` 里随附的 `assets/demo.webm` 和 `examples/demo.srt`，生成切片方案 `agent-plan.json`，并把第一段的待审预览保存为 `agent-preview.mp4`。不要审批或交付成片。
+
+打开 `cutrelay-demo/agent-preview.mp4` 检查预览。刚装完还没有这些文件；如果 Codex 没生成它们，不算 Agent 试跑成功。
+
+### 可选：不启动 Codex，直接验证 CLI
+
+这一步单独生成 `plan.json` 和 `preview.mp4`，方便区分是 Agent 没调用，还是本地视频工具有问题。在 `cutrelay-demo/` 的上一级目录运行：
+
+```sh
+(
+  set -eu
+  cd cutrelay-demo
+  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
+  src="source/cutrelay-studio-$rev"
+  cli=".agents/skills/cutrelay/scripts/cutrelay.py"
+  python3 "$cli" plan "$src/assets/demo.webm" --srt "$src/examples/demo.srt" -o plan.json
+  python3 "$cli" preview plan.json "$src/assets/demo.webm" clip-01 -o preview.mp4
+)
+```
+
+打开 `cutrelay-demo/preview.mp4` 即可看第一段。预览不记录审批，也不生成正式交付目录。
+
+### 可选：只用合成样例验证正式交付
+
+先运行上面的 CLI 验证生成 `plan.json`，并确认要用合成素材出片后，再从 `cutrelay-demo/` 的上一级目录运行。真实项目必须先获得用户对原片和指定区间的明确确认。
+
+```sh
+(
+  set -eu
+  cd cutrelay-demo
+  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
+  media="source/cutrelay-studio-$rev/assets/demo.webm"
+  cli=".agents/skills/cutrelay/scripts/cutrelay.py"
+  python3 "$cli" decide plan.json "$media" clip-01 --decision approve --confirmed-by-user -o approved.json
+  python3 "$cli" render approved.json "$media" -o delivery
+)
 ```
 
 可在无 SRT 时用 `add` 录入毫秒边界。正式交付含已通过片段的 MP4、SVG 封面草稿、Markdown 交接单和 JSON 清单。命令成功后输出 JSON；源文件、旧清单和已有输出目录不会被覆盖。`--confirmed-by-user` 是对已获得同意的显式记录，不替代人的判断。工具不会自动转写、判断选题质量或给平台发内容。
