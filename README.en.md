@@ -2,11 +2,11 @@
 
 An installable, local workflow for turning supplied timing or an existing SRT into reviewable clip ranges. Only explicitly approved ranges are rendered. No web UI, transcription, upload, or posting.
 
-Copy the entire [`skills/cutrelay/`](skills/cutrelay/) directory into the agent's Skills location. It includes the single CLI implementation and does not depend on a checkout. Requires Python 3.9+, FFmpeg (libx264 and AAC), and FFprobe. The preview below works without a Git checkout.
+Copy the entire [`skills/cutrelay/`](skills/cutrelay/) directory into the agent's Skills location. It includes the single CLI implementation and does not depend on a checkout. Requires Python 3.9+, FFmpeg (libx264 and AAC), and FFprobe. The quick start below works without a Git checkout.
 
-## First run: create a local preview
+## First run: create a pending preview with Codex
 
-Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS/Linux shell, start in a directory without a `cutrelay-demo` subdirectory. This downloads one pinned version and its synthetic samples, then copies the complete Skill into the sample project's Codex Skills directory. No Git clone, model call, or video upload is needed.
+Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS/Linux shell, start in a directory without a `cutrelay-demo` subdirectory. This downloads one pinned version and its synthetic samples, then copies the complete Skill into the sample project's Codex Skills directory. This step does not call a model, upload video, or create a plan or preview.
 
 ```sh
 (
@@ -21,6 +21,26 @@ Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS
   cp -R "$src/skills/cutrelay" .agents/skills/
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" doctor
+)
+```
+
+Start a fresh Codex session with `cutrelay-demo/` as its working directory (`cd cutrelay-demo` in your original terminal), not its parent. Try this prompt:
+
+> Use CutRelay with the included `assets/demo.webm` and `examples/demo.srt` under `source/`. Create `agent-plan.json` and save the first clip as a pending review preview named `agent-preview.mp4`. Do not approve or render a final delivery.
+
+Open `cutrelay-demo/agent-preview.mp4` to check the clip. Setup does not create these files; the Agent trial only succeeds if Codex produces them.
+
+### Optional: check the CLI without Codex
+
+This produces separate `plan.json` and `preview.mp4` files. Use it to tell an Agent invocation issue from a local video-tool issue. Run from the parent of `cutrelay-demo/`:
+
+```sh
+(
+  set -eu
+  cd cutrelay-demo
+  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
+  src="source/cutrelay-studio-$rev"
+  cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" plan "$src/assets/demo.webm" --srt "$src/examples/demo.srt" -o plan.json
   python3 "$cli" preview plan.json "$src/assets/demo.webm" clip-01 -o preview.mp4
 )
@@ -28,11 +48,9 @@ Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS
 
 Open `cutrelay-demo/preview.mp4` to see the first clip. This does not record approval or create a final delivery directory.
 
-The commands above run the CLI directly. To try it with Codex, start a fresh session with `cutrelay-demo/` as its working directory (`cd cutrelay-demo` in your original terminal), not the parent directory. Ask Codex to use the sample video and SRT to create a **new pending preview** at a different output path, then stop before approval.
-
 ### Optional: test final handoff with the synthetic sample
 
-Run this only after deciding to render that synthetic sample. For real work, obtain explicit user approval of the exact source and range first.
+First make `plan.json` with the optional CLI check. Run from the parent of `cutrelay-demo/` only after deciding to render the synthetic sample. For real work, obtain explicit user approval of the exact source and range first.
 
 ```sh
 (

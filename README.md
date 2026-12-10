@@ -12,9 +12,9 @@
 
 > 用 CutRelay 检查我给的本地视频和 SRT。先列片段、起止时间和保留理由，给我预览。等我逐条确认，再本地出片。不要上传或发布。
 
-## 第一次使用：生成本地预览
+## 第一次使用：让 Codex 生成待审预览
 
-需要 Python 3.9+、FFmpeg（含 libx264、AAC）、FFprobe 和 curl。在 macOS/Linux 的 Shell 中，从没有 `cutrelay-demo` 子目录的地方运行下面命令。它下载固定版本及随附的合成素材，并把完整 Skill 放到示例项目的 Codex Skills 目录。不需要克隆仓库、调用模型或上传视频。
+需要 Python 3.9+、FFmpeg（含 libx264、AAC）、FFprobe 和 curl。在 macOS/Linux 的 Shell 中，从没有 `cutrelay-demo` 子目录的地方运行下面命令。它下载固定版本及随附的合成素材，并把完整 Skill 放到示例项目的 Codex Skills 目录。这一步不调用模型、不上传视频，也不创建切片方案或预览。
 
 ```sh
 (
@@ -29,6 +29,26 @@
   cp -R "$src/skills/cutrelay" .agents/skills/
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" doctor
+)
+```
+
+把 `cutrelay-demo/` 作为工作目录新开 Codex 会话（在原终端先运行 `cd cutrelay-demo`），不要从上一级目录启动。可以直接发：
+
+> 用 CutRelay 和 `source/` 里随附的 `assets/demo.webm` 和 `examples/demo.srt`，生成切片方案 `agent-plan.json`，并把第一段的待审预览保存为 `agent-preview.mp4`。不要审批或交付成片。
+
+打开 `cutrelay-demo/agent-preview.mp4` 检查预览。刚装完还没有这些文件；如果 Codex 没生成它们，不算 Agent 试跑成功。
+
+### 可选：不启动 Codex，直接验证 CLI
+
+这一步单独生成 `plan.json` 和 `preview.mp4`，方便区分是 Agent 没调用，还是本地视频工具有问题。在 `cutrelay-demo/` 的上一级目录运行：
+
+```sh
+(
+  set -eu
+  cd cutrelay-demo
+  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
+  src="source/cutrelay-studio-$rev"
+  cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" plan "$src/assets/demo.webm" --srt "$src/examples/demo.srt" -o plan.json
   python3 "$cli" preview plan.json "$src/assets/demo.webm" clip-01 -o preview.mp4
 )
@@ -36,11 +56,9 @@
 
 打开 `cutrelay-demo/preview.mp4` 即可看第一段。预览不记录审批，也不生成正式交付目录。
 
-上面的命令直接调用 CLI，没有让 Agent 执行。要用 Codex 试一次，请把 `cutrelay-demo/` 作为工作目录新开会话（在原终端先运行 `cd cutrelay-demo`），不要从上一级目录启动。让 Codex 用示例视频和 SRT 生成一段**新的待审预览**，用不同的输出文件名，并停在审批前。
-
 ### 可选：只用合成样例验证正式交付
 
-仅在确认要用上面的合成素材出片后运行。真实项目必须先获得用户对原片和指定区间的明确确认。
+先运行上面的 CLI 验证生成 `plan.json`，并确认要用合成素材出片后，再从 `cutrelay-demo/` 的上一级目录运行。真实项目必须先获得用户对原片和指定区间的明确确认。
 
 ```sh
 (
