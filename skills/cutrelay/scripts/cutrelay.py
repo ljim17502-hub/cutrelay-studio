@@ -219,6 +219,7 @@ def from_srt(path, duration):
             if a < b and words:
                 cues.append((a,b,words))
             break
+    group_limit = 12
     groups = []
     window = None
     for a, b, words in sorted(cues):
@@ -232,20 +233,30 @@ def from_srt(path, duration):
         if window[1]-window[0]>=10000:
             groups.append(window)
             window = None
-        if len(groups)>=12:
-            break
     if window:
         groups.append(window)
     items = []
     seen = set()
-    for a,b,words in groups[:12]:
+    omitted = 0
+    first_omitted = None
+    for a,b,words in groups:
         if b-a<250 or (a,b) in seen:
             continue
         seen.add((a,b))
+        # Ineligible and duplicate groups do not spend a candidate slot.
+        if len(items) >= group_limit:
+            omitted += 1
+            if first_omitted is None:
+                first_omitted = {"inMs":a,"outMs":b}
+            continue
         items.append({"id":f"clip-{len(items)+1:02d}","inMs":a,"outMs":b,"title":words[:45].strip(),
                       "note":"Seeded from SRT timing; listen and review context.","status":"pending","profile":"source"})
     required(items, "SRT did not yield usable ranges. Check its timing and text.")
-    return items
+    return items, {
+        "partial":omitted > 0, "groupLimit":group_limit, "omittedUsableGroups":omitted,
+        "firstOmittedRange":first_omitted,
+        "returnedBounds":{"inMs":min(c["inMs"] for c in items), "outMs":max(c["outMs"] for c in items)},
+    }
 
 
 def choose(clips, clip_id):
@@ -319,9 +330,11 @@ def main(argv=None):
             result={"status":"ready","ffmpeg":True,"ffprobe":True,"libx264":True,"aac":True}
         elif args.command=="plan":
             source = new_source(args.source)
-            clips = from_srt(args.srt,source["durationMs"]) if args.srt else []
+            clips, coverage = from_srt(args.srt,source["durationMs"]) if args.srt else ([], None)
             write_new_plan(args.output,plan_doc(source,clips))
             result={"plan":str(args.output),"pending":len(clips),"sha256":source["sha256"]}
+            if coverage is not None:
+                result["srtCoverage"] = coverage
         elif args.command=="review":
             result=plan_doc(*load_plan(args.plan))
         elif args.command=="add":

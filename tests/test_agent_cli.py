@@ -69,6 +69,78 @@ class InstalledSkill(unittest.TestCase):
                               "--confirmed-by-user", "-o", "wrong.json", ok=False))
             self.assertFalse((base / "wrong.json").exists())
 
+    def test_srt_group_cap_reports_omitted_usable_intervals(self):
+        with TemporaryDirectory() as work:
+            base = Path(work)
+            skill = base / "installed"
+            shutil.copytree(ROOT / "skills/cutrelay", skill)
+            cli = skill / "scripts/cutrelay.py"
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                 "color=s=64x64:r=1:d=242", "-c:v", "libx264", "-threads", "1", "source.mp4"],
+                cwd=base, check=True,
+            )
+
+            def stamp(ms):
+                return f"00:{ms//60000:02d}:{ms//1000%60:02d},{ms%1000:03d}"
+
+            cues = [(s, s + 1000) for s in range(0, 240000, 10000)]
+            short = [(s, s + 200) for s in range(0, 38400, 3200)]
+            cases = [
+                ("exact", cues[:12], cues[:12], []),
+                ("over", cues[:13], cues[:12], cues[12:13]),
+                ("late", cues, cues[:12], cues[12:]),
+                ("short-first", [(0, 100), *cues[1:]], cues[1:13], cues[13:]),
+                ("short-tail", [*cues[:12], (120000, 120100)], cues[:12], []),
+                ("late-only", [*short, (38400, 40900)], [(38400, 40900)], []),
+                ("none-eligible", short, [], []),
+                ("minimum-and-merged", [(0, 249), (3200, 3450), (6400, 6600), (6700, 6900)],
+                 [(3200, 3450), (6400, 6900)], []),
+            ]
+
+            def run(*args):
+                return subprocess.run([sys.executable, str(cli), *args], cwd=base,
+                                      capture_output=True, text=True)
+
+            for name, spans, returned, omitted in cases:
+                with self.subTest(name=name):
+                    subs = base / f"{name}.srt"
+                    subs.write_text("\n\n".join(
+                        f"{i}\n{stamp(a)} --> {stamp(b)}\nMarker {a}"
+                        for i, (a, b) in enumerate(spans, 1)
+                    ) + "\n", encoding="utf-8")
+                    dest = base / f"{name}.json"
+                    p = run("plan", "source.mp4", "--srt", subs.name, "-o", dest.name)
+                    if not returned:
+                        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                        self.assertIn("did not yield usable ranges", p.stderr)
+                        self.assertFalse(dest.exists())
+                        continue
+                    self.assertEqual(p.returncode, 0, p.stderr)
+                    result = json.loads(p.stdout)
+                    self.assertEqual(result["pending"], len(returned))
+                    self.assertEqual(result["srtCoverage"], {
+                        "partial": bool(omitted),
+                        "groupLimit": 12,
+                        "omittedUsableGroups": len(omitted),
+                        "firstOmittedRange": (
+                            {"inMs": omitted[0][0], "outMs": omitted[0][1]} if omitted else None
+                        ),
+                        "returnedBounds": {"inMs": returned[0][0], "outMs": returned[-1][1]},
+                    })
+                    plan = json.loads(dest.read_text(encoding="utf-8"))
+                    self.assertEqual(set(plan), {"source", "clips", "version"})
+                    self.assertEqual(plan["version"], 1)
+                    self.assertEqual([(c["inMs"], c["outMs"]) for c in plan["clips"]], returned)
+                    self.assertTrue(all(c["status"] == "pending" for c in plan["clips"]))
+                    if name == "late-only":
+                        preview = run("preview", dest.name, "source.mp4", "clip-01", "-o", "late.mp4")
+                        self.assertEqual(preview.returncode, 0, preview.stderr)
+                        self.assertEqual(json.loads(preview.stdout)["status"], "preview-only")
+                        subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", "late.mp4",
+                                        "-map", "0:v:0", "-f", "null", "-"], cwd=base, check=True)
+                        self.assertEqual(json.loads(dest.read_text(encoding="utf-8")), plan)
+
     def test_manual_add(self):
         with TemporaryDirectory() as work:
             cli = ROOT / "cutrelay.py"
@@ -77,6 +149,8 @@ class InstalledSkill(unittest.TestCase):
                 p = subprocess.run([sys.executable, str(cli), *map(str,args)], cwd=base, capture_output=True, text=True)
                 self.assertEqual(p.returncode,0,p.stderr)
                 return json.loads(p.stdout)
-            self.assertEqual(call("plan",MEDIA,"-o","empty.json")["pending"],0)
+            result = call("plan", MEDIA, "-o", "empty.json")
+            self.assertEqual(result["pending"], 0)
+            self.assertNotIn("srtCoverage", result)
             call("add","empty.json","opening","--in-ms",500,"--out-ms",1500,"--title","Opening","-o","manual.json")
             self.assertEqual(call("review","manual.json")["clips"][0]["status"],"pending")
