@@ -239,11 +239,12 @@ def from_srt(path, duration):
     seen = set()
     omitted = 0
     first_omitted = None
-    for index, (a,b,words) in enumerate(groups):
+    for a,b,words in groups:
         if b-a<250 or (a,b) in seen:
             continue
         seen.add((a,b))
-        if index >= group_limit:
+        # Ineligible and duplicate groups do not spend a candidate slot.
+        if len(items) >= group_limit:
             omitted += 1
             if first_omitted is None:
                 first_omitted = {"inMs":a,"outMs":b}

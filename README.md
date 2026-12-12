@@ -25,7 +25,7 @@ python3 cutrelay.py decide sample.local.json assets/demo.webm clip-01 --decision
 python3 cutrelay.py render approved.local.json assets/demo.webm -o delivery
 ```
 
-可在无 SRT 时用 `add` 录入毫秒边界。正式交付含已通过片段的 MP4、SVG 封面草稿、Markdown 交接单和 JSON 清单。命令成功后输出 JSON。有 SRT 时，`plan` 的输出会报告是否有可用分组因 12 组上限被省略（`srtCoverage.partial`）、省略数量、首个省略区间和已返回候选的起止边界。边界不是连续覆盖；这些信息只出现在该命令的输出中，不改变计划文件。源文件、旧清单和已有输出目录不会被覆盖。`--confirmed-by-user` 是对已获得同意的显式记录，不替代人的判断。工具不会自动转写、判断选题质量或给平台发内容。
+可在无 SRT 时用 `add` 录入毫秒边界。正式交付含已通过片段的 MP4、SVG 封面草稿、Markdown 交接单和 JSON 清单。命令成功后输出 JSON。有 SRT 时，`plan` 的输出会报告是否有可用分组因最多返回 12 个可用分组而被省略（`srtCoverage.partial`）、省略数量、首个省略区间和已返回候选的起止边界。边界不是连续覆盖；这些信息只出现在该命令的输出中，不改变计划文件。源文件、旧清单和已有输出目录不会被覆盖。`--confirmed-by-user` 是对已获得同意的显式记录，不替代人的判断。工具不会自动转写、判断选题质量或给平台发内容。
 
 旧版导出的 v1 JSON 仍可读取。带 SHA-256 的计划必须匹配原片；若旧计划缺少哈希，建议从原片重新建计划并确认，不把旧审批自动带过去。
 
