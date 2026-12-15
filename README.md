@@ -14,7 +14,7 @@
 
 ## 第一次使用：让 Codex 生成待审预览
 
-需要 Python 3.9+、FFmpeg（含 libx264、AAC）、FFprobe 和 curl。在 macOS/Linux 的 Shell 中，从没有 `cutrelay-demo` 子目录的地方运行下面命令。它下载固定版本及随附的合成素材，并把完整 Skill 放到示例项目的 Codex Skills 目录。这一步不调用模型、不上传视频，也不创建切片方案或预览。
+需要 Python 3.9+、FFmpeg（含 libx264、AAC）、FFprobe、Git 和 curl。在 macOS/Linux 的 Shell 中，从没有 `cutrelay-demo` 子目录的地方运行下面命令。它下载固定版本及随附的合成素材，并把完整 Skill 放到示例项目的 Codex Skills 目录。这一步不调用模型、不上传视频，也不创建切片方案或预览。
 
 ```sh
 (
@@ -22,11 +22,15 @@
   mkdir cutrelay-demo
   cd cutrelay-demo
   rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
-  curl -fLsS "https://codeload.github.com/ljim17502-hub/cutrelay-studio/zip/$rev" -o source.zip
-  python3 -m zipfile -e source.zip source
-  src="source/cutrelay-studio-$rev"
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  git init -q
+  curl -fLsS "https://codeload.github.com/ljim17502-hub/cutrelay-studio/zip/$rev" -o "$tmp/source.zip"
+  python3 -m zipfile -e "$tmp/source.zip" "$tmp/source"
+  src="$tmp/source/cutrelay-studio-$rev"
   mkdir -p .agents/skills
   cp -R "$src/skills/cutrelay" .agents/skills/
+  cp "$src/assets/demo.webm" "$src/examples/demo.srt" .
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" doctor
 )
@@ -34,9 +38,9 @@
 
 把 `cutrelay-demo/` 作为工作目录新开 Codex 会话（在原终端先运行 `cd cutrelay-demo`），不要从上一级目录启动。可以直接发：
 
-> 用 CutRelay 和 `source/` 里随附的 `assets/demo.webm` 和 `examples/demo.srt`，生成切片方案 `agent-plan.json`，并把第一段的待审预览保存为 `agent-preview.mp4`。不要审批或交付成片。
+> 请运行已安装的 CutRelay Skill 脚本，用当前目录的 `demo.webm`、`demo.srt`，生成切片方案 `agent-plan.json`，并把第一段的待审预览保存为 `agent-preview.mp4`。不要审批或交付成片。
 
-打开 `cutrelay-demo/agent-preview.mp4` 检查预览。刚装完还没有这些文件；如果 Codex 没生成它们，不算 Agent 试跑成功。
+打开 `cutrelay-demo/agent-preview.mp4` 检查预览。刚装完还没有这些文件；如果 Codex 没生成它们，不算 Agent 试跑成功。请确认运行的是 `.agents/skills/cutrelay/scripts/cutrelay.py`，而不是让 Codex 直接调用 FFmpeg。SRT 提供切片时间码，字幕不会加到预览里。
 
 ### 可选：不启动 Codex，直接验证 CLI
 
@@ -46,11 +50,9 @@
 (
   set -eu
   cd cutrelay-demo
-  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
-  src="source/cutrelay-studio-$rev"
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
-  python3 "$cli" plan "$src/assets/demo.webm" --srt "$src/examples/demo.srt" -o plan.json
-  python3 "$cli" preview plan.json "$src/assets/demo.webm" clip-01 -o preview.mp4
+  python3 "$cli" plan demo.webm --srt demo.srt -o plan.json
+  python3 "$cli" preview plan.json demo.webm clip-01 -o preview.mp4
 )
 ```
 
@@ -64,8 +66,7 @@
 (
   set -eu
   cd cutrelay-demo
-  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
-  media="source/cutrelay-studio-$rev/assets/demo.webm"
+  media="demo.webm"
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" decide plan.json "$media" clip-01 --decision approve --confirmed-by-user -o approved.json
   python3 "$cli" render approved.json "$media" -o delivery

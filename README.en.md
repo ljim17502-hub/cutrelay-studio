@@ -6,7 +6,7 @@ Copy the entire [`skills/cutrelay/`](skills/cutrelay/) directory into the agent'
 
 ## First run: create a pending preview with Codex
 
-Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS/Linux shell, start in a directory without a `cutrelay-demo` subdirectory. This downloads one pinned version and its synthetic samples, then copies the complete Skill into the sample project's Codex Skills directory. This step does not call a model, upload video, or create a plan or preview.
+Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, Git, and curl. In a macOS/Linux shell, start in a directory without a `cutrelay-demo` subdirectory. This downloads one pinned version and its synthetic samples, then copies the complete Skill into the sample project's Codex Skills directory. This step does not call a model, upload video, or create a plan or preview.
 
 ```sh
 (
@@ -14,11 +14,15 @@ Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS
   mkdir cutrelay-demo
   cd cutrelay-demo
   rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
-  curl -fLsS "https://codeload.github.com/ljim17502-hub/cutrelay-studio/zip/$rev" -o source.zip
-  python3 -m zipfile -e source.zip source
-  src="source/cutrelay-studio-$rev"
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  git init -q
+  curl -fLsS "https://codeload.github.com/ljim17502-hub/cutrelay-studio/zip/$rev" -o "$tmp/source.zip"
+  python3 -m zipfile -e "$tmp/source.zip" "$tmp/source"
+  src="$tmp/source/cutrelay-studio-$rev"
   mkdir -p .agents/skills
   cp -R "$src/skills/cutrelay" .agents/skills/
+  cp "$src/assets/demo.webm" "$src/examples/demo.srt" .
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" doctor
 )
@@ -26,7 +30,7 @@ Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, and curl. In a macOS
 
 Start a fresh Codex session with `cutrelay-demo/` as its working directory (`cd cutrelay-demo` in your original terminal), not its parent. Try this prompt:
 
-> Use CutRelay with the included `assets/demo.webm` and `examples/demo.srt` under `source/`. Create `agent-plan.json` and save the first clip as a pending review preview named `agent-preview.mp4`. Do not approve or render a final delivery.
+> Use the installed CutRelay script with local `demo.webm` and `demo.srt`. Create `agent-plan.json` and save the first clip as a pending review preview named `agent-preview.mp4`. Do not approve or render a final delivery.
 
 Open `cutrelay-demo/agent-preview.mp4` to check the clip. Setup does not create these files; the Agent trial only succeeds if Codex produces them.
 
@@ -38,11 +42,9 @@ This produces separate `plan.json` and `preview.mp4` files. Use it to tell an Ag
 (
   set -eu
   cd cutrelay-demo
-  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
-  src="source/cutrelay-studio-$rev"
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
-  python3 "$cli" plan "$src/assets/demo.webm" --srt "$src/examples/demo.srt" -o plan.json
-  python3 "$cli" preview plan.json "$src/assets/demo.webm" clip-01 -o preview.mp4
+  python3 "$cli" plan demo.webm --srt demo.srt -o plan.json
+  python3 "$cli" preview plan.json demo.webm clip-01 -o preview.mp4
 )
 ```
 
@@ -56,8 +58,7 @@ First make `plan.json` with the optional CLI check. Run from the parent of `cutr
 (
   set -eu
   cd cutrelay-demo
-  rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
-  media="source/cutrelay-studio-$rev/assets/demo.webm"
+  media="demo.webm"
   cli=".agents/skills/cutrelay/scripts/cutrelay.py"
   python3 "$cli" decide plan.json "$media" clip-01 --decision approve --confirmed-by-user -o approved.json
   python3 "$cli" render approved.json "$media" -o delivery
