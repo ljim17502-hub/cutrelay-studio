@@ -94,6 +94,10 @@ class InstalledSkill(unittest.TestCase):
                 ("short-tail", [*cues[:12], (120000, 120100)], cues[:12], []),
                 ("late-only", [*short, (38400, 40900)], [(38400, 40900)], []),
                 ("none-eligible", short, [], []),
+                ("source-end", [(0, 1000), (241000, 243000), (242000, 243000),
+                                (249000, 250000), (251000, 250000)],
+                 [(0, 1000), (241000, 242000)], []),
+                ("exact-source-end", [(241000, 242000)], [(241000, 242000)], []),
                 ("minimum-and-merged", [(0, 249), (3200, 3450), (6400, 6600), (6700, 6900)],
                  [(3200, 3450), (6400, 6900)], []),
             ]
@@ -122,6 +126,10 @@ class InstalledSkill(unittest.TestCase):
                     self.assertEqual(result["srtCoverage"], {
                         "partial": bool(omitted),
                         "groupLimit": 12,
+                        "sourceBounds": {
+                            "clampedEndCues": 1 if name == "source-end" else 0,
+                            "droppedPastEndCues": 2 if name == "source-end" else 0,
+                        },
                         "omittedUsableGroups": len(omitted),
                         "firstOmittedRange": (
                             {"inMs": omitted[0][0], "outMs": omitted[0][1]} if omitted else None

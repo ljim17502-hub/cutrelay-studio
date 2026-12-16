@@ -208,16 +208,22 @@ def from_srt(path, duration):
         h, m, sec, ms = map(int, parts)
         return ((h*60+m)*60+sec)*1000+ms
     cues = []
+    clamped_end = dropped_past_end = 0
     for block in blocks:
         lines = block.splitlines()
         for idx, line in enumerate(lines[:2]):
             m = timing.match(line)
             if not m:
                 continue
-            a, b = millis(m.groups()[:4]), min(duration, millis(m.groups()[4:]))
+            a, b = millis(m.groups()[:4]), millis(m.groups()[4:])
             words = " ".join(" ".join(lines[idx+1:]).split())
             if a < b and words:
-                cues.append((a,b,words))
+                if a >= duration:
+                    dropped_past_end += 1
+                else:
+                    if b > duration:
+                        clamped_end += 1
+                    cues.append((a, min(b, duration), words))
             break
     group_limit = 12
     groups = []
@@ -255,6 +261,7 @@ def from_srt(path, duration):
     return items, {
         "partial":omitted > 0, "groupLimit":group_limit, "omittedUsableGroups":omitted,
         "firstOmittedRange":first_omitted,
+        "sourceBounds":{"clampedEndCues":clamped_end, "droppedPastEndCues":dropped_past_end},
         "returnedBounds":{"inMs":min(c["inMs"] for c in items), "outMs":max(c["outMs"] for c in items)},
     }
 
