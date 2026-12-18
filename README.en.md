@@ -11,20 +11,23 @@ Requires Python 3.9+, FFmpeg with libx264 and AAC, FFprobe, Git, and curl. In a 
 ```sh
 (
   set -eu
-  mkdir cutrelay-demo
-  cd cutrelay-demo
+  if [ -e cutrelay-demo ] || [ -L cutrelay-demo ]; then
+    printf '%s\n' 'cutrelay-demo already exists; choose a different parent directory.' >&2
+    exit 1
+  fi
   rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  git init -q
   curl -fLsS "https://codeload.github.com/ljim17502-hub/cutrelay-studio/zip/$rev" -o "$tmp/source.zip"
   python3 -m zipfile -e "$tmp/source.zip" "$tmp/source"
   src="$tmp/source/cutrelay-studio-$rev"
+  python3 "$src/skills/cutrelay/scripts/cutrelay.py" doctor
+  mkdir cutrelay-demo
+  cd cutrelay-demo
+  git init -q
   mkdir -p .agents/skills
   cp -R "$src/skills/cutrelay" .agents/skills/
   cp "$src/assets/demo.webm" "$src/examples/demo.srt" .
-  cli=".agents/skills/cutrelay/scripts/cutrelay.py"
-  python3 "$cli" doctor
 )
 ```
 
@@ -32,7 +35,7 @@ Start a fresh Codex session with `cutrelay-demo/` as its working directory (`cd 
 
 > Use the installed CutRelay script with local `demo.webm` and `demo.srt`. Create `agent-plan.json` and save the first clip as a pending review preview named `agent-preview.mp4`. Do not approve or render a final delivery.
 
-Open `cutrelay-demo/agent-preview.mp4` to check the clip. Setup does not create these files; the Agent trial only succeeds if Codex produces them.
+Open `cutrelay-demo/agent-preview.mp4` to check the clip. Setup does not create these files; the Agent trial only succeeds if Codex generates them by invoking the installed `.agents/skills/cutrelay/scripts/cutrelay.py`, not by calling FFmpeg directly. The SRT supplies cut timings; its subtitles are not burned into the preview.
 
 ### Optional: check the CLI without Codex
 

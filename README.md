@@ -19,20 +19,23 @@
 ```sh
 (
   set -eu
-  mkdir cutrelay-demo
-  cd cutrelay-demo
+  if [ -e cutrelay-demo ] || [ -L cutrelay-demo ]; then
+    printf '%s\n' 'cutrelay-demo 已存在，请换一个上级目录。' >&2
+    exit 1
+  fi
   rev=f0d53ffca482494c26d4b5bd228801f4c51005f1
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  git init -q
   curl -fLsS "https://codeload.github.com/ljim17502-hub/cutrelay-studio/zip/$rev" -o "$tmp/source.zip"
   python3 -m zipfile -e "$tmp/source.zip" "$tmp/source"
   src="$tmp/source/cutrelay-studio-$rev"
+  python3 "$src/skills/cutrelay/scripts/cutrelay.py" doctor
+  mkdir cutrelay-demo
+  cd cutrelay-demo
+  git init -q
   mkdir -p .agents/skills
   cp -R "$src/skills/cutrelay" .agents/skills/
   cp "$src/assets/demo.webm" "$src/examples/demo.srt" .
-  cli=".agents/skills/cutrelay/scripts/cutrelay.py"
-  python3 "$cli" doctor
 )
 ```
 
